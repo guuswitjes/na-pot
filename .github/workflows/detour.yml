@@ -1,0 +1,15 @@
+name: Detour check
+on:
+  workflow_dispatch:
+  push:
+    paths: [test/detour.js, .github/workflows/detour.yml]
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: node test/detour.js
