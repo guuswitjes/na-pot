@@ -1,0 +1,102 @@
+// The big screen: knows the rules, keeps the score and sends every phone its own view.
+'use strict';
+const RACE_MS = 50000, RACE_COUNT = 4000;
+const TIME = { travel: 5500, q: 40000, reveal: 13000, intro: 18000, race: RACE_MS + RACE_COUNT, rres: 10000 };
+function host() {
+  document.body.className = 'host'; const app = $('#app'), now = () => Date.now(), fast = query.has('fast') ? +query.get('fast') || 1 : 1;
+  const fresh = () => ({ v: 1, code: null, ed: [11, 0, 1, 2].includes(new Date().getMonth()) ? 'winter' : 'summer', phase: 'lobby', step: 0, game: now().toString(36), players: {}, variant: { summer: 0, winter: 0 }, seed: 1, order: [0, 1, 2, 3], ends: 0, paused: 0, answers: {}, prog: {}, done: {}, scored: false, sound: true });
+  let S = store.get('host'); if (!S || S.v !== 1) S = fresh(); const lines = {}, seen = {}, sent = {}; let peer = null, note = '', drawn = '', busy = 0;
+  const save = () => store.set('host', S), list = () => Object.entries(S.players).map(([id, p]) => ({ id, ...p })), stop = () => STOPS[S.ed][S.step], lastStep = () => S.step === STOPS[S.ed].length - 1;
+  const on = (id) => lines[id]?.open && now() - (seen[id] || 0) < 9000, online = () => list().filter((p) => on(p.id));
+  const table = () => list().sort((a, b) => b.pts - a.pts || a.since - b.since), placeOf = (id) => { const me = S.players[id].pts; return 1 + list().filter((p) => p.pts > me).length; };
+  const raceOrder = () => list().filter((p) => p.id in S.prog || p.id in S.done).sort((a, b) => (S.done[a.id] ?? 1e9) - (S.done[b.id] ?? 1e9) || (S.prog[b.id] || 0) - (S.prog[a.id] || 0));
+  const left = () => Math.max(0, S.paused ? S.paused : S.ends - now());
+
+  // Connection. The code stays the same, so a phone always finds its way back.
+  const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('');
+  function open() {
+    if (!S.code) { S.code = newCode(); save(); } try { peer?.destroy(); } catch { /* gone */ } const mine = peer = new Peer(PREFIX + S.code, peerOptions());
+    mine.on('open', () => { if (mine !== peer) return; busy = 0; note = ''; render(true); }); mine.on('connection', (l) => { l.on('data', (d) => { try { receive(l, d); } catch (e) { console.error(e); } }); });
+    mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'unavailable-id') { if (++busy > 4 && S.phase === 'lobby' && !list().length) { S.code = newCode(); busy = 0; } setTimeout(() => mine === peer && open(), 1500); } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { note = t('nonet'); render(true); setTimeout(() => mine === peer && !mine.open && open(), 3000); } });
+  }
+  setInterval(() => { if (peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch { open(); } }, 4000); addEventListener('pagehide', () => { save(); try { peer?.destroy(); } catch { /* gone */ } });
+  function receive(l, d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'hello') {
+      const id = String(d.id || '').slice(0, 40), name = String(d.name || '').trim().slice(0, 12) || '?'; if (!id || ['__proto__', 'constructor', 'prototype'].includes(id)) return;
+      if (!S.players[id]) { if (list().length >= MAX) { l.send({ t: 'full' }); return; } const taken = list().map((p) => p.av), av = Object.hasOwn(BUDDIES, d.av) && !taken.includes(d.av) ? d.av : Object.keys(BUDDIES).find((k) => !taken.includes(k)); S.players[id] = { name, av, pts: 0, gain: 0, since: now() }; ping(660); }
+      else { S.players[id].name = name; if (S.phase === 'lobby' && Object.hasOwn(BUDDIES, d.av) && !list().some((p) => p.id !== id && p.av === d.av)) S.players[id].av = d.av; }
+      l.pid = id; lines[id] = l; seen[id] = now(); delete sent[id]; save(); push(id); render(true); return;
+    }
+    const id = l.pid; if (!id || !S.players[id] || lines[id] !== l) return; seen[id] = now(); if (S.paused || d.step !== S.step) return;
+    if (d.t === 'ans' && S.phase === 'q' && !S.answers[id] && [0, 1, 2, 3].includes(d.i)) { S.answers[id] = { i: d.i, left: left() / TIME.q * fast }; save(); push(id); render(); }
+    if (S.phase === 'race' && left() < RACE_MS / fast + 500) { if (d.t === 'prog' && Number.isFinite(d.p)) S.prog[id] = Math.max(S.prog[id] || 0, clamp(d.p, 0, 99.9)); if (d.t === 'done' && Number.isFinite(d.ms) && !(id in S.done)) { S.done[id] = Math.max(1000, d.ms); S.prog[id] = 100; ping(880); } race(); }
+  }
+  const view = (id) => { const p = S.players[id], a = S.answers[id], r = S.phase === 'rres' ? raceOrder().findIndex((x) => x.id === id) : -1; return { game: S.game, ed: S.ed, phase: S.phase, step: S.step, variant: S.variant[S.ed], order: S.order, seed: S.seed, paused: !!S.paused, you: { name: p.name, av: p.av, pts: p.pts, gain: S.scored ? p.gain : 0, answer: a ? a.i : null, place: placeOf(id), racePlace: r < 0 ? null : r + 1 } }; };
+  function push(id, force) { const l = lines[id]; if (!l?.open) return; const v = view(id), j = JSON.stringify(v); try { if (force || sent[id] !== j) { sent[id] = j; l.send({ t: 'view', v, left: left() }); } } catch { /* the phone reconnects */ } }
+  const all = () => { for (const id in S.players) push(id); };
+  setInterval(() => { for (const id in S.players) try { if (lines[id]?.open) lines[id].send({ t: 'view', left: left() }); } catch { /* the phone reconnects */ } }, 2500);
+
+  // Rules
+  function go(phase) { S.phase = phase; S.ends = now() + (TIME[phase] || 0) / fast; S.paused = 0; if (phase === 'travel' || phase === 'race') { S.answers = {}; S.prog = {}; S.done = {}; S.scored = false; } if (phase === 'race') for (const p of online()) S.prog[p.id] = 0; if (phase === 'q') S.order = shuffle([0, 1, 2, 3]); score(); save(); all(); render(true); sfx(phase); }
+  function score() {
+    if (S.scored || !['reveal', 'rres'].includes(S.phase)) return; S.scored = true; for (const id in S.players) S.players[id].gain = 0;
+    if (S.phase === 'reveal') for (const id in S.answers) if (S.players[id]) S.players[id].gain = quizPoints(S.order[S.answers[id].i] === 0, S.answers[id].left, lastStep());
+    if (S.phase === 'rres') { const o = raceOrder(); o.forEach((p, i) => { S.players[p.id].gain = racePoints(i, o.length); }); }
+    for (const id in S.players) S.players[id].pts += S.players[id].gain;
+  }
+  function next() {
+    if (S.phase === 'travel') go(stop().race ? 'intro' : 'q'); else if (S.phase === 'q') go('reveal'); else if (S.phase === 'intro') go('race'); else if (S.phase === 'race') go('rres');
+    else if (S.phase === 'reveal' || S.phase === 'rres') { if (lastStep()) go('final'); else { S.step++; go('travel'); } }
+  }
+  function start() { if (!online().length) return; S.game = now().toString(36); S.seed = Math.floor(Math.random() * 1e6); S.variant[S.ed] = 1 - S.variant[S.ed]; S.step = 0; for (const id in S.players) if (!on(id)) delete S.players[id]; else Object.assign(S.players[id], { pts: 0, gain: 0 }); go('travel'); document.documentElement.requestFullscreen?.().catch(() => {}); }
+  const lobby = (ed) => { if (ed) S.ed = ed; S.step = 0; go('lobby'); };
+  const pause = () => { if (['lobby', 'final'].includes(S.phase) || S.phase === 'race') return; if (S.paused) { S.ends = now() + S.paused; S.paused = 0; } else S.paused = Math.max(1, left()); save(); all(); render(true); };
+  let beat = 0; setInterval(() => {
+    if (['lobby', 'final'].includes(S.phase) || S.paused) return; const l = left(), o = online();
+    if (S.phase === 'q' && o.length && o.every((p) => S.answers[p.id]) && l > 1200) S.ends = now() + 1200; if (S.phase === 'race' && o.length && o.every((p) => p.id in S.done) && l > 2500) S.ends = now() + 2500;
+    const c = $('.clock'); if (c) { const total = TIME[S.phase] / fast; c.style.setProperty('--p', clamp(l / total)); const n = Math.ceil((S.phase === 'race' ? Math.min(l, RACE_MS / fast) : l) / 1000); if (c.textContent !== String(n)) c.textContent = n; if (S.phase === 'q' && n <= 5 && n !== beat && n > 0) ping(440); beat = n; }
+    const cd = $('.countdown'); if (cd) { const n = Math.ceil((l - RACE_MS / fast) / 1000); cd.textContent = n > 3 ? '' : n > 0 ? n : n > -1 ? t('go') : ''; } if (l <= 0) next();
+  }, 150);
+
+  // Sound: a few tones, no files
+  let ac = null; addEventListener('pointerdown', () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); });
+  const ping = (f, at = 0, len = .16, type = 'triangle') => { if (!ac || !S.sound) return; const o = ac.createOscillator(), a = ac.createGain(), s = ac.currentTime + at; o.type = type; o.frequency.value = f; a.gain.setValueAtTime(.0001, s); a.gain.exponentialRampToValueAtTime(.16, s + .02); a.gain.exponentialRampToValueAtTime(.0001, s + len); o.connect(a).connect(ac.destination); o.start(s); o.stop(s + len + .02); };
+  const tune = (n, step = .13) => n.forEach((f, i) => f && ping(f, i * step, .28)); const sfx = (p) => ({ travel: () => tune([392, 494, 587, 784]), q: () => tune([587, 784]), reveal: () => tune([523, 659, 784]), race: () => [0, 1, 2].forEach((i) => ping(440, 1 + i, .2)) || ping(880, 4, .5), rres: () => tune([523, 659, 784, 1047]), final: () => tune([523, 523, 523, 698, 880, 784, 880, 1047], .17) }[p]?.());
+
+  // Screens
+  const chips = () => `<ol class="scores">${table().map((p) => `<li class="${on(p.id) ? '' : 'off'} ${S.phase === 'q' && S.answers[p.id] ? 'ready' : ''}">${badge(p)}<span>${esc(p.name)}</span><b>${p.pts}</b>${S.scored && p.gain ? `<em>+${p.gain}</em>` : ''}</li>`).join('')}</ol>`;
+  const tools = () => `<nav class="tools">${langBar()}${S.phase === 'lobby' || S.phase === 'final' ? '' : `${S.phase === 'race' ? '' : `<button data-do="pause">${S.paused ? t('resume') : t('pause')}</button>`}<button data-do="skip">${t('skip')}</button><button data-do="quit">${t('quit')}</button>`}<button data-do="sound" aria-pressed="${S.sound}">${t('sound')} ${S.sound ? '●' : '○'}</button></nav>`;
+  const sign = (s) => `<h1 class="sign">${s.name}</h1>`, clock = () => '<div class="clock" aria-hidden="true"></div>';
+  const snow = () => (S.ed === 'winter' ? `<div class="snow" aria-hidden="true">${Array.from({ length: 34 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--s:${4 + (i * 7) % 8}px;--d:${9 + (i * 5) % 9}s;--w:-${(i * 3) % 17}s"></i>`).join('')}</div>` : '');
+  function render(full) {
+    const k = [S.phase, S.step, S.ed, lang, S.paused ? 1 : 0].join(); if (!full && k === drawn) { const s = $('.scores'); if (s) s.outerHTML = chips(); const n = $('.count-in'); if (n) n.textContent = answered(); return; }
+    const newScreen = k !== drawn; drawn = k; document.body.dataset.ed = S.ed; document.body.dataset.phase = S.phase; const s = stop(); let h = '';
+    if (S.phase === 'lobby') { const url = location.origin + location.pathname + '?c=' + S.code + (query.get('peer') ? '&peer=' + query.get('peer') : ''); const q = qrcode(0, 'M'); q.addData(url); q.make();
+      h = `${scene(S.ed === 'winter' ? 'lake' : 'alplake', S.ed, 4)}<main class="lobby"><section class="title"><h1>Na pot</h1><p>${t('tagline')}</p><div class="eds" role="group">${['summer', 'winter'].map((e) => `<button data-ed="${e}" aria-pressed="${e === S.ed}">${e === 'summer' ? '☀️' : '❄️'} ${t(e)}</button>`).join('')}</div>
+      <div class="crew"><h2>${list().length ? `${list().length} / ${MAX}` : t('waiting')}</h2><ul>${list().map((p) => `<li class="${on(p.id) ? '' : 'off'}"><button data-kick="${esc(p.id)}" title="${t('kick')}">${badge(p)}<span>${esc(p.name)}</span></button></li>`).join('')}</ul></div>
+      <button class="big" data-do="start" ${online().length ? '' : 'disabled'}>${t('start')}</button></section><section class="qr"><h2>${t('scan')}</h2><a href="${esc(url)}" target="_blank" rel="noopener" aria-label="${t('join')}">${q.createSvgTag({ cellSize: 8, margin: 0, scalable: true })}</a><p>${t('orcode')}</p><strong>${S.code}</strong>${location.protocol === 'file:' ? `<p class="error">${t('file')}</p>` : ''}</section></main>`; }
+    if (S.phase === 'travel') h = `<main class="travel"><div><p>${t('stop')} ${S.step + 1} / ${STOPS[S.ed].length}</p>${sign(s)}<p>${s.race ? t('race') + ': ' + tx(s.title) : lastStep() ? t('dbl') : ''}</p></div>${mapSvg(S.ed, S.step)}</main>${chips()}`;
+    if (S.phase === 'q' || S.phase === 'reveal') { const q = s.qs[S.variant[S.ed]], rv = S.phase === 'reveal'; h = `${scene(s.scene, S.ed, S.step + 1)}<main class="quiz ${rv ? 'open' : ''}">${sign(s)}${clock()}<div class="card"><h2>${tx(q.q)}</h2>${rv ? `<p>${tx(q.w)}</p>` : `<p class="count-in">${answered()}</p>`}</div><div class="answers">${S.order.map((o, i) => `<div class="a${i} ${rv ? (o === 0 ? 'right' : 'wrong') : ''}"><b>${LETTERS[i]}</b><span>${tx(q.a[o])}</span>${rv ? `<i>${list().filter((p) => S.answers[p.id]?.i === i).map((p) => badge(p)).join('')}</i>` : ''}</div>`).join('')}</div></main>${chips()}`; }
+    if (S.phase === 'intro') h = `${scene(s.scene, S.ed, S.step + 1)}<main class="intro">${sign(s)}${clock()}<div class="card"><p class="tag">${t('race')}</p><h2>${tx(s.title)}</h2>${tx(HOWTO[s.race]).map((x) => `<p>${x}</p>`).join('')}<p><b>${t('practise')}</b></p></div></main>${chips()}`;
+    if (S.phase === 'race') h = `<main class="race ${s.skin}" style="--n:${Math.max(1, list().length)}"><div class="view">${scene(s.scene, S.ed, S.step + 1)}${sign(s)}${clock()}</div><div class="track">${list().map((p) => `<div class="lane" data-id="${esc(p.id)}" style="--c:${COLOURS[p.av]}"><span>${esc(p.name)}</span><div class="run"><div class="racer"><svg viewBox="0 0 100 40">${VEHICLE[s.skin]}</svg>${badge(p)}</div></div><b></b></div>`).join('')}</div><div class="countdown" aria-hidden="true"></div></main>`;
+    if (S.phase === 'rres') h = `${scene(s.scene, S.ed, S.step + 1)}<main class="intro">${sign(s)}<div class="card"><h2>${tx(s.title)}</h2><ol class="result">${raceOrder().map((p) => `<li>${badge(p)}<span>${esc(p.name)}</span><small>${S.done[p.id] ? (S.done[p.id] / 1000).toFixed(1) + ' s' : Math.round((S.prog[p.id] || 0) * s.goal / 100) + ' ' + s.unit}</small><b>+${p.gain}</b></li>`).join('')}</ol></div></main>${chips()}`;
+    if (S.phase === 'final') { const T = table(), pod = [T[1], T[0], T[2]]; h = `${scene('alps', S.ed, 3)}<main class="final"><h1>${esc(T.filter((p) => p.pts === T[0]?.pts).map((p) => p.name).join(' + '))} ${t('winner')}</h1><div class="podium">${pod.map((p, i) => (p ? `<div class="p${[2, 1, 3][i]}">${badge(p, 'huge')}<b>${esc(p.name)}</b><span>${p.pts}</span><i>${placeOf(p.id)}</i></div>` : '<div></div>')).join('')}</div>${T.length > 3 ? `<ol class="rest">${T.slice(3).map((p) => `<li><i>${placeOf(p.id)}</i>${badge(p)}<span>${esc(p.name)}</span><b>${p.pts}</b></li>`).join('')}</ol>` : ''}<div class="row"><button class="big" data-do="again">${t('again')}</button><button class="big alt" data-do="other">${t('other')}: ${t(S.ed === 'summer' ? 'winter' : 'summer')}</button></div></main>`; }
+    app.innerHTML = h + (S.phase === 'q' || S.phase === 'final' || S.phase === 'race' ? '' : snow()) + tools() + (S.paused ? `<div class="paused">${t('pause')}</div>` : '') + (note ? `<div id="banner">${note}</div>` : '');
+    if (S.phase === 'travel') { const a = $('.bus animateTransform'); if (newScreen) a.beginElement(); else $('.bus').setAttribute('transform', `translate(${proj(s.at).join(' ')})`); } if (S.phase === 'race') race();
+  }
+  const answered = () => `${Object.keys(S.answers).length} / ${online().length} ${t('answered')}`;
+  function race() { if (S.phase !== 'race') return; const o = raceOrder().filter((p) => p.id in S.done).map((p) => p.id); $$('.lane').forEach((l) => { const id = l.dataset.id, p = S.prog[id] || 0, r = $('.racer', l); if (+l.dataset.p !== p) { l.dataset.p = p; r.style.setProperty('--x', p / 100); if (stop().race === 'jump') { r.classList.remove('hop'); void r.offsetWidth; r.classList.add('hop'); } } const pl = o.indexOf(id); $('b', l).textContent = pl < 0 ? '' : pl + 1; }); }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset.do;
+    if (b.dataset.ed) { S.ed = b.dataset.ed; save(); all(); render(true); } if (b.dataset.kick && confirm(`${S.players[b.dataset.kick]?.name}: ${t('remove')}`)) { const id = b.dataset.kick; try { lines[id]?.send({ t: 'bye' }); } catch { /* gone */ } delete S.players[id]; delete lines[id]; save(); render(true); }
+    if (d === 'start') start(); if (d === 'pause') pause(); if (d === 'skip') next(); if (d === 'quit' && confirm(t('sure'))) lobby(); if (d === 'sound') { S.sound = !S.sound; save(); render(true); } if (d === 'again') lobby(); if (d === 'other') lobby(S.ed === 'summer' ? 'winter' : 'summer');
+  });
+  addEventListener('keydown', (e) => { if (e.target.closest?.('button,input')) return; if (e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'ArrowRight' && !['lobby', 'final'].includes(S.phase)) next(); });
+  addEventListener('langchange', () => render(true));
+  let wasOn = ''; setInterval(() => { const k = online().map((p) => p.id).join(); if (k !== wasOn) { wasOn = k; if (S.phase === 'lobby') render(true); else render(); } }, 1500);
+  // After a reload, pick the round up again: a running race restarts, anything else gets its full time back.
+  if (!['lobby', 'final'].includes(S.phase)) { if (S.paused) { /* stays paused */ } else if (S.phase === 'race') go('intro'); else S.ends = now() + TIME[S.phase] / fast; }
+  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch { /* not supported */ }
+  render(true); open(); window.game = { get S() { return S; }, next };
+}
