@@ -17,7 +17,7 @@ function phone(code0) {
     mine.on('open', () => { if (mine !== peer) return; const l = mine.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       l.on('open', () => { if (mine !== peer) return; line = l; seen = Date.now(); send({ t: 'hello', id: me.id, name: me.name, av: me.av }); again(7000); });
       l.on('data', (d) => { if (mine !== peer) return; clearTimeout(timer); seen = Date.now(); receive(d); }); l.on('close', () => again(500)); l.on('error', () => again(1200)); });
-    mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'peer-unavailable' && !joined && tries >= 3) { end(); form(t('notfound')); return; } again(1800); });
+    mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'peer-unavailable' && !joined && tries >= 3) { end(); if (!code0) { code = ''; store.set('code', ''); } form(t('notfound')); return; } again(1800); });
   }
   setInterval(() => { if (!active) return; if (line?.open) send({ t: 'hb' }); const quiet = Date.now() - seen; if (joined && quiet > 9000) { clearTimeout(timer); seen = Date.now(); connect(); } banner(joined && (quiet > 5000 || !line?.open) ? t('lost') : ''); }, 2000);
   const banner = (s) => { let b = $('#banner'); if (!s) return b?.remove(); if (!b) { b = document.createElement('div'); b.id = 'banner'; b.setAttribute('role', 'status'); document.body.append(b); } b.textContent = s; };
@@ -25,12 +25,12 @@ function phone(code0) {
   let lock = null; const awake = async () => { try { if (active && !document.hidden) lock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ } };
 
   function form(error) {
-    joined = false; key = ''; const draft = $('#name') ? { name: $('#name').value, code: $('#code')?.value } : {}; if (draft.code) code = draft.code; me.av ||= Object.keys(BUDDIES)[Math.floor(Math.random() * 12)];
-    app.innerHTML = `<main class="join">${langBar()}<h1>Na pot</h1><p>${t('tagline')}</p>${error ? `<p class="error" role="alert">${error}</p>` : ''}<form>
+    joined = false; key = ''; const draft = $('#name') ? { name: $('#name').value, code: $('#code')?.value } : {}; if (draft.code && !error) code = draft.code; me.av ||= Object.keys(BUDDIES)[Math.floor(Math.random() * 12)];
+    app.innerHTML = `<main class="join">${langBar()}<h1>Na pot</h1><p>${t('tagline')}</p>${error ? `<p class="error" role="alert">${error}</p>` : ''}${(!code0 || error) && !near() ? `<a class="big alt host-here" href="?screen">${t('hostHere')}</a>` : ''}<form>
       ${code0 ? '' : `<label>${t('code')}<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(code)}"></label>`}
       <label>${t('name')}<input id="name" maxlength="12" autocomplete="given-name" value="${esc(draft.name ?? me.name ?? '')}"></label>
       <fieldset><legend>${t('pick')}</legend><div class="buddies">${Object.keys(BUDDIES).map((k) => `<button type="button" data-av="${k}" aria-label="${k}" aria-pressed="${k === me.av}" style="--c:${COLOURS[k]}">${BUDDIES[k]}</button>`).join('')}</div></fieldset>
-      <button class="big">${t('join')}</button></form>${(!code0 || error) && !near() ? `<a class="big alt host-here" href="?screen">${t('hostHere')}</a>` : ''}</main>`;
+      <button class="big">${t('join')}</button></form></main>`;
     $$('[data-av]').forEach((b) => b.onclick = () => { me.av = b.dataset.av; $$('[data-av]').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
     $('form').onsubmit = (e) => { e.preventDefault(); me.name = $('#name').value.trim(); if ($('#code')) code = $('#code').value.trim().toUpperCase(); if (!me.name) return $('#name').focus(); if (code.length !== 4) return $('#code')?.focus();
       store.set('me', me); store.set('code', code); active = true; tries = 0; app.innerHTML = `<main class="wait"><div class="spin"></div><h2>${t('joining')}</h2></main>`; awake(); connect(); };
