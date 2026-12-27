@@ -1,10 +1,10 @@
 // The big screen: knows the rules, keeps the score and sends every phone its own view.
 'use strict';
 const RACE_MS = 50000, RACE_COUNT = 4000;
-const TIME = { travel: 5500, q: 40000, reveal: 13000, intro: 18000, race: RACE_MS + RACE_COUNT, rres: 10000 };
+const TIME = { travel: 4200, q: 40000, reveal: 8000, intro: 15000, race: RACE_MS + RACE_COUNT, rres: 7000 };
 function host() {
   document.body.className = 'host'; const app = $('#app'), now = () => Date.now(), fast = query.has('fast') ? +query.get('fast') || 1 : 1;
-  const fresh = () => ({ v: 1, code: null, ed: [11, 0, 1, 2].includes(new Date().getMonth()) ? 'winter' : 'summer', phase: 'lobby', step: 0, game: now().toString(36), players: {}, variant: { summer: 0, winter: 0 }, seed: 1, order: [0, 1, 2, 3], ends: 0, paused: 0, answers: {}, prog: {}, done: {}, scored: false, sound: true });
+  const fresh = () => ({ v: 1, code: null, ed: [11, 0, 1, 2].includes(new Date().getMonth()) ? 'winter' : 'summer', phase: 'lobby', step: 0, game: now().toString(36), players: {}, variant: { summer: 0, winter: 0 }, seed: 1, order: [0, 1, 2, 3], ends: 0, paused: 0, answers: {}, ready: {}, prog: {}, done: {}, scored: false, sound: true });
   let S = store.get('host'); if (!S || S.v !== 1) S = fresh(); const lines = {}, seen = {}, sent = {}; let peer = null, note = '', drawn = '', busy = 0;
   const save = () => store.set('host', S), list = () => Object.entries(S.players).map(([id, p]) => ({ id, ...p })), stop = () => STOPS[S.ed][S.step], lastStep = () => S.step === STOPS[S.ed].length - 1;
   const on = (id) => lines[id]?.open && now() - (seen[id] || 0) < 9000, online = () => list().filter((p) => on(p.id));
@@ -30,6 +30,7 @@ function host() {
     }
     const id = l.pid; if (!id || !S.players[id] || lines[id] !== l) return; seen[id] = now(); if (S.paused || d.step !== S.step) return;
     if (d.t === 'ans' && S.phase === 'q' && !S.answers[id] && [0, 1, 2, 3].includes(d.i)) { S.answers[id] = { i: d.i, left: left() / TIME.q * fast }; save(); push(id); render(); }
+    if (d.t === 'ok' && d.phase === S.phase) (S.ready ||= {})[id] = 1;
     if (S.phase === 'race' && left() < RACE_MS / fast + 500) { if (d.t === 'prog' && Number.isFinite(d.p)) S.prog[id] = Math.max(S.prog[id] || 0, clamp(d.p, 0, 99.9)); if (d.t === 'done' && Number.isFinite(d.ms) && !(id in S.done)) { S.done[id] = Math.max(1000, d.ms); S.prog[id] = 100; ping(880); } race(); }
   }
   const view = (id) => { const p = S.players[id], a = S.answers[id], r = S.phase === 'rres' ? raceOrder().findIndex((x) => x.id === id) : -1; return { game: S.game, ed: S.ed, phase: S.phase, step: S.step, variant: S.variant[S.ed], order: S.order, seed: S.seed, paused: !!S.paused, you: { name: p.name, av: p.av, pts: p.pts, gain: S.scored ? p.gain : 0, answer: a ? a.i : null, place: placeOf(id), racePlace: r < 0 ? null : r + 1 } }; };
@@ -38,7 +39,7 @@ function host() {
   setInterval(() => { for (const id in S.players) try { if (lines[id]?.open) lines[id].send({ t: 'view', left: left() }); } catch { /* the phone reconnects */ } }, 2500);
 
   // Rules
-  function go(phase) { S.phase = phase; S.ends = now() + (TIME[phase] || 0) / fast; S.paused = 0; if (phase === 'travel' || phase === 'race') { S.answers = {}; S.prog = {}; S.done = {}; S.scored = false; } if (phase === 'race') for (const p of online()) S.prog[p.id] = 0; if (phase === 'q') S.order = shuffle([0, 1, 2, 3]); score(); save(); all(); render(true); sfx(phase); }
+  function go(phase) { S.phase = phase; S.ready = {}; S.ends = now() + (TIME[phase] || 0) / fast; S.paused = 0; if (phase === 'travel' || phase === 'race') { S.answers = {}; S.prog = {}; S.done = {}; S.scored = false; } if (phase === 'race') for (const p of online()) S.prog[p.id] = 0; if (phase === 'q') S.order = shuffle([0, 1, 2, 3]); score(); save(); all(); render(true); sfx(phase); if (phase === 'final' && mine) showMine(false); }
   function score() {
     if (S.scored || !['reveal', 'rres'].includes(S.phase)) return; S.scored = true; for (const id in S.players) S.players[id].gain = 0;
     if (S.phase === 'reveal') for (const id in S.answers) if (S.players[id]) S.players[id].gain = quizPoints(S.order[S.answers[id].i] === 0, S.answers[id].left, lastStep());
@@ -54,7 +55,7 @@ function host() {
   const pause = () => { if (['lobby', 'final'].includes(S.phase) || S.phase === 'race') return; if (S.paused) { S.ends = now() + S.paused; S.paused = 0; } else S.paused = Math.max(1, left()); save(); all(); render(true); };
   let beat = 0; setInterval(() => {
     if (['lobby', 'final'].includes(S.phase) || S.paused) return; const l = left(), o = online();
-    if (S.phase === 'q' && o.length && o.every((p) => S.answers[p.id]) && l > 1200) S.ends = now() + 1200; if (S.phase === 'race' && o.length && o.every((p) => p.id in S.done) && l > 2500) S.ends = now() + 2500;
+    if (S.phase === 'q' && o.length && o.every((p) => S.answers[p.id]) && l > 500) S.ends = now() + 500; if (['reveal', 'rres', 'intro'].includes(S.phase) && o.length && o.every((p) => S.ready?.[p.id])) return next(); if (S.phase === 'race' && o.length && o.every((p) => p.id in S.done) && l > 1500) S.ends = now() + 1500;
     const c = $('.clock'); if (c) { const total = TIME[S.phase] / fast; c.style.setProperty('--p', clamp(l / total)); const n = Math.ceil((S.phase === 'race' ? Math.min(l, RACE_MS / fast) : l) / 1000); if (c.textContent !== String(n)) c.textContent = n; if (S.phase === 'q' && n <= 5 && n !== beat && n > 0) ping(440); beat = n; }
     const cd = $('.countdown'); if (cd) { const n = Math.ceil((l - RACE_MS / fast) / 1000); cd.textContent = n > 3 ? '' : n > 0 ? n : n > -1 ? t('go') : ''; } if (l <= 0) next();
   }, 150);
@@ -64,9 +65,12 @@ function host() {
   const ping = (f, at = 0, len = .16, type = 'triangle') => { if (!ac || !S.sound) return; const o = ac.createOscillator(), a = ac.createGain(), s = ac.currentTime + at; o.type = type; o.frequency.value = f; a.gain.setValueAtTime(.0001, s); a.gain.exponentialRampToValueAtTime(.16, s + .02); a.gain.exponentialRampToValueAtTime(.0001, s + len); o.connect(a).connect(ac.destination); o.start(s); o.stop(s + len + .02); };
   const tune = (n, step = .13) => n.forEach((f, i) => f && ping(f, i * step, .28)); const sfx = (p) => ({ travel: () => tune([392, 494, 587, 784]), q: () => tune([587, 784]), reveal: () => tune([523, 659, 784]), race: () => [0, 1, 2].forEach((i) => ping(440, 1 + i, .2)) || ping(880, 4, .5), rres: () => tune([523, 659, 784, 1047]), final: () => tune([523, 523, 523, 698, 880, 784, 880, 1047], .17) }[p]?.());
 
+  // The device with the big screen can play along: the player page runs in a frame on top.
+  let mine = null; const showMine = (yes) => { if (yes && !mine) { mine = document.createElement('div'); mine.className = 'mine'; mine.innerHTML = `<button data-do="big"></button><iframe title="Na pot" src="${esc(location.pathname + '?c=' + S.code + (query.get('peer') ? '&peer=' + query.get('peer') : ''))}"></iframe>`; document.body.append(mine); } if (mine) { mine.classList.toggle('away', !yes); $('button', mine).textContent = '◀ ' + t('big'); } };
+
   // Screens
   const chips = () => `<ol class="scores">${table().map((p) => `<li class="${on(p.id) ? '' : 'off'} ${S.phase === 'q' && S.answers[p.id] ? 'ready' : ''}">${badge(p)}<span>${esc(p.name)}</span><b>${p.pts}</b>${S.scored && p.gain ? `<em>+${p.gain}</em>` : ''}</li>`).join('')}</ol>`;
-  const tools = () => `<nav class="tools">${langBar()}${S.phase === 'lobby' || S.phase === 'final' ? '' : `${S.phase === 'race' ? '' : `<button data-do="pause">${S.paused ? t('resume') : t('pause')}</button>`}<button data-do="skip">${t('skip')}</button><button data-do="quit">${t('quit')}</button>`}<button data-do="sound" aria-pressed="${S.sound}">${t('sound')} ${S.sound ? '●' : '○'}</button></nav>`;
+  const tools = () => `<nav class="tools">${langBar()}${S.phase === 'lobby' || S.phase === 'final' ? '' : `${S.phase === 'race' ? '' : `<button data-do="pause">${S.paused ? t('resume') : t('pause')}</button>`}<button data-do="skip">${t('skip')}</button><button data-do="quit">${t('quit')}</button>`}<button data-do="mine">${mine ? t('mine') : t('playToo')}</button><button data-do="sound" aria-pressed="${S.sound}">${t('sound')} ${S.sound ? '●' : '○'}</button></nav>`;
   const sign = (s) => `<h1 class="sign">${s.name}</h1>`, clock = () => '<div class="clock" aria-hidden="true"></div>';
   const snow = () => (S.ed === 'winter' ? `<div class="snow" aria-hidden="true">${Array.from({ length: 34 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--s:${4 + (i * 7) % 8}px;--d:${9 + (i * 5) % 9}s;--w:-${(i * 3) % 17}s"></i>`).join('')}</div>` : '');
   function render(full) {
@@ -90,7 +94,7 @@ function host() {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset.do;
     if (b.dataset.ed) { S.ed = b.dataset.ed; save(); all(); render(true); } if (b.dataset.kick && confirm(`${S.players[b.dataset.kick]?.name}: ${t('remove')}`)) { const id = b.dataset.kick; try { lines[id]?.send({ t: 'bye' }); } catch { /* gone */ } delete S.players[id]; delete lines[id]; save(); render(true); }
-    if (d === 'start') start(); if (d === 'pause') pause(); if (d === 'skip') next(); if (d === 'quit' && confirm(t('sure'))) lobby(); if (d === 'sound') { S.sound = !S.sound; save(); render(true); } if (d === 'again') lobby(); if (d === 'other') lobby(S.ed === 'summer' ? 'winter' : 'summer');
+    if (d === 'start') { start(); if (S.phase === 'travel') showMine(!!mine); } if (d === 'mine') { showMine(true); render(true); } if (d === 'big') showMine(false); if (d === 'pause') pause(); if (d === 'skip') next(); if (d === 'quit' && confirm(t('sure'))) lobby(); if (d === 'sound') { S.sound = !S.sound; save(); render(true); } if (d === 'again') lobby(); if (d === 'other') lobby(S.ed === 'summer' ? 'winter' : 'summer');
   });
   addEventListener('keydown', (e) => { if (e.target.closest?.('button,input')) return; if (e.key === ' ') { e.preventDefault(); pause(); } if (e.key === 'ArrowRight' && !['lobby', 'final'].includes(S.phase)) next(); });
   addEventListener('langchange', () => render(true));

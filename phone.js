@@ -37,20 +37,22 @@ function phone(code0) {
   }
   const head = () => `<header>${badge(V.you)}<div class="who"><b>${esc(V.you.name)}</b><span>${t('points')} ${V.you.pts}</span></div>${langBar()}</header>`;
   const clearGame = () => { stopGame?.(); stopGame = null; waits.forEach(clearTimeout); waits = []; };
-  function draw(force) {
+  // Everyone tapped Continue: the big screen moves on at once.
+  function draw(force) { const okButton = `<button class="big ok-next">${t('cont')}</button>`;
     const s = STOPS[V.ed]?.[V.step], k = [V.game, V.phase, V.step, V.you.answer, V.you.gain, V.you.place, V.paused].join(); document.body.dataset.ed = V.ed;
     if (!force && k === key) return; key = k; clearGame(); let h = '';
     if (V.phase === 'lobby') h = `<main class="wait">${badge(V.you, 'huge')}<h2>${t('inn')}</h2><p>${t('look')}</p></main>`;
     if (V.phase === 'travel') h = `<main class="wait"><p>${t('next')}</p><h2 class="sign">${s.name}</h2><p>${V.step === STOPS[V.ed].length - 1 ? t('dbl') : ''}</p></main>`;
     if (V.phase === 'q') { const q = s.qs[V.variant]; h = `<main class="ask"><h2>${tx(q.q)}</h2><div class="answers">${V.order.map((o, i) => `<button class="a${i}" data-i="${i}" ${V.you.answer !== null ? 'disabled' : ''} ${V.you.answer === i ? 'data-mine' : ''}><b>${LETTERS[i]}</b><span>${tx(q.a[o])}</span></button>`).join('')}</div><p class="note" role="status">${V.you.answer !== null ? t('locked') : ''}</p></main>`; }
-    if (V.phase === 'reveal') { const q = s.qs[V.variant], ok = V.you.gain > 0; h = `<main class="wait ${ok ? 'ok' : 'no'}"><h2>${ok ? t('good') : V.you.answer === null ? t('late') : t('bad')}</h2>${ok ? `<p class="plus">+${V.you.gain}</p>` : `<p>${t('answer')}<br><strong>${tx(q.a[0])}</strong></p>`}<p>${tx(q.w)}</p><p class="rank">${t('rank')} ${V.you.place}</p></main>`; }
-    if (V.phase === 'intro') h = `<main class="play"><h2>${tx(s.title)}</h2><p>${tx(HOWTO[s.race]).join(' ')}</p><p class="tag">${t('practise')}</p><div id="game"></div></main>`;
+    if (V.phase === 'reveal') { const q = s.qs[V.variant], ok = V.you.gain > 0; h = `<main class="wait ${ok ? 'ok' : 'no'}"><h2>${ok ? t('good') : V.you.answer === null ? t('late') : t('bad')}</h2>${ok ? `<p class="plus">+${V.you.gain}</p>` : `<p>${t('answer')}<br><strong>${tx(q.a[0])}</strong></p>`}<p>${tx(q.w)}</p><p class="rank">${t('rank')} ${V.you.place}</p>${okButton}</main>`; }
+    if (V.phase === 'intro') h = `<main class="play"><h2>${tx(s.title)}</h2><p>${tx(HOWTO[s.race]).join(' ')}</p><p class="tag">${t('practise')}</p><div id="game"></div>${okButton}</main>`;
     if (V.phase === 'race') h = `<main class="play"><h2 id="count">${tx(s.title)}</h2><div id="game"></div></main>`;
-    if (V.phase === 'rres') h = `<main class="wait ok">${badge(V.you, 'huge')}<h2>${t('rank')} ${V.you.racePlace ?? '-'}</h2><p class="plus">+${V.you.gain}</p></main>`;
+    if (V.phase === 'rres') h = `<main class="wait ok">${badge(V.you, 'huge')}<h2>${t('rank')} ${V.you.racePlace ?? '-'}</h2><p class="plus">+${V.you.gain}</p>${okButton}</main>`;
     if (V.phase === 'final') h = `<main class="wait">${badge(V.you, 'huge')}<h2>${t('rank')} ${V.you.place}</h2><p class="plus">${V.you.pts}</p><p>${t('look')}</p></main>`;
     if (V.paused && V.phase !== 'final') h = `<main class="wait"><h2>${t('pause')}</h2></main>`;
     app.innerHTML = head() + h; if (V.paused) return;
     $$('.answers button').forEach((b) => b.onclick = () => { if (V.you.answer !== null) return; V.you.answer = +b.dataset.i; send({ t: 'ans', step: V.step, i: V.you.answer }); draw(); });
+    const nx = $('.ok-next'); if (nx) nx.onclick = () => { nx.disabled = true; nx.textContent = t('rest'); send({ t: 'ok', step: V.step, phase: V.phase }); };
     if (V.phase === 'intro') mount(s, true); if (V.phase === 'race') race(s);
   }
   const mount = (s, practice) => { stopGame?.(); const id = V.game + '-' + V.step, now = { at: 0 };

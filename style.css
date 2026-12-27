@@ -114,6 +114,23 @@ body[data-phase=q] .hint{opacity:0}
 .snow{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .snow i{position:absolute;top:-2%;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:.8;animation:fall var(--d) linear var(--w) infinite}
 @keyframes fall{to{transform:translate(4vw,106vh)}}
+.mine{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--ink)}
+.mine.away{visibility:hidden;pointer-events:none}
+.mine button{align-self:flex-start;font-size:16px;background:var(--sign);border-radius:99px;padding:8px 16px;margin:6px 10px}
+.mine iframe{flex:1;border:0;width:100%}
+
+/* Big screen on an upright phone or tablet */
+@media (orientation:portrait){
+.host{font-size:clamp(9px,2.4vw,22px)}
+.tools{left:8px;right:8px;top:8px;font-size:12px;flex-wrap:wrap;justify-content:center}
+.host main{padding-top:104px}
+.clock{top:88px;font-size:1em}
+.lobby{grid-template-columns:1fr;grid-template-rows:1fr auto;gap:1em}.lobby h1{font-size:5em}
+.lobby .qr{justify-self:center;margin-top:0}
+.travel{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+.podium{grid-template-columns:repeat(3,11em)}
+.host main.race{padding-top:0}.race .view{flex-basis:170px;padding-top:104px}
+}
 
 /* Phone */
 .phone{font-size:18px;background:var(--bg)}
@@ -136,6 +153,7 @@ fieldset{border:0;padding:0;min-width:0}
 .wait{align-items:center;justify-content:center;text-align:center;gap:14px;color:#fff;font-size:1.25rem}
 .wait h2{font-size:2.3rem}.wait .sign{color:var(--ink)}
 .wait .badge.huge{font-size:4.4rem}
+.ok-next{flex:none;align-self:center;min-width:70%}.play .ok-next{font-size:1.1rem;padding:.5em 1em;min-width:50%}
 .plus{font-size:2.6rem;color:var(--sign);font-weight:600}
 .ok{background:#1d6b3a}.no{background:#7b3a35}
 .rank{background:#ffffff26;border-radius:99px;padding:.2em 1em}
