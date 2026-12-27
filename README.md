@@ -6,7 +6,7 @@ A quiz and race game about Slovenia. One big screen, up to 12 phones, no app and
 
 1. Open the link on a laptop or TV and choose summer or winter.
 2. Everyone scans the QR code with their phone and picks Dutch, English or Slovenian.
-3. Travel past 13 stops: 10 questions and 3 races against each other.
+3. Travel past 14 stops: 10 questions and 4 races against each other.
 
 On the big screen the space bar pauses and the right arrow skips.
 
