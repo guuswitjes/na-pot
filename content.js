@@ -150,7 +150,7 @@ const STOPS = {
         a: [['16 miljoen', '16 million', '16 milijonov'], ['160.000', '160,000', '160.000'], ['1,6 miljoen', '1.6 million', '1,6 milijona'], ['160 miljoen', '160 million', '160 milijonov']],
         w: ['Vanillecrème en slagroom tussen bladerdeeg, bedacht in Hotel Park.', 'Custard and whipped cream between puff pastry, created at Hotel Park.', 'Krema in smetana med listnatim testom, nastala v hotelu Park.'] }] },
     { id: 'planica', name: 'Planica', at: [13.723, 46.477], scene: 'jump', race: 'jump', skin: 'skijump',
-      title: ['Skivliegen in Planica', 'Ski flying in Planica', 'Smučarski poleti v Planici'], goal: 2000, unit: 'm' },
+      title: ['Skivliegen in Planica', 'Ski flying in Planica', 'Smučarski poleti v Planici'], goal: 1500, unit: 'm' },
     { id: 'kranjska', name: 'Kranjska Gora', at: [13.786, 46.485], scene: 'alps', qs: [
       { q: ['Wie is Kekec, de held uit Kranjska Gora?', 'Who is Kekec, the hero from Kranjska Gora?', 'Kdo je Kekec, junak iz Kranjske Gore?'],
         a: [['Een dappere herdersjongen', 'A brave shepherd boy', 'Pogumen pastirček'], ['Een sprekende marmot', 'A talking marmot', 'Govoreči svizec'], ['Een skileraar', 'A ski instructor', 'Učitelj smučanja'], ['Een aardige draak', 'A friendly dragon', 'Prijazen zmaj']],
@@ -167,9 +167,9 @@ const HOWTO = {
   steer: [['Stuur met links en rechts om de obstakels heen.', 'Pak de sterren, die geven vaart.'],
     ['Steer left and right around the obstacles.', 'Grab the stars, they speed you up.'],
     ['Z levo in desno se izogibaj oviram.', 'Pobiraj zvezde, te pospešijo.']],
-  jump: [['Tik op Spring als de streep in het groen staat.', 'Hoe groener, hoe verder je springt.'],
-    ['Tap Jump when the marker is in the green.', 'The greener, the further you jump.'],
-    ['Tapni Skoči, ko je črta v zelenem.', 'Bolj ko je zeleno, dlje skočiš.']],
+  jump: [['Je gaat vanzelf naar de rand. Tik op Spring in het groene stuk.', 'Hoe dichter bij de rand, hoe verder je komt.'],
+    ['You reach the edge by yourself. Tap Jump in the green part.', 'The closer to the edge, the further you go.'],
+    ['Do roba prideš samodejno. V zelenem delu tapni Skoči.', 'Bliže robu ko skočiš, dlje prideš.']],
 };
 const UI = {
   tagline: ['Quiz en race door Slovenië', 'Quiz and race your way through Slovenia', 'Kviz in tekme po Sloveniji'],
