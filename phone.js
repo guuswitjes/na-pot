@@ -7,17 +7,22 @@ function phone(code0) {
   const send = (m) => { try { if (line?.open) line.send(m); } catch { /* the watchdog reconnects */ } };
   // Inside the big screen's own page (Speel zelf mee) there is a direct line.
   const near = () => { try { return parent !== window && parent.game?.link ? parent.game : null; } catch { return null; } };
-  const end = () => { active = false; if (line?.near) line.close(); clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } peer = line = null; };
+  // The detour: starts when the direct line takes too long, see relay.js. Whichever answers first is used.
+  let detour = null, detourTimer = 0, detourFirst = false; const hello = () => ({ t: 'hello', id: me.id, name: me.name, av: me.av }), dropDetour = () => { clearTimeout(detourTimer); detour?.close(); detour = null; };
+  const openDetour = () => { if (detour || !active || line?.open) return; const mine = detour = Relay.phone(code, hello, (d) => { if (detour !== mine) return; if (line !== mine) { if (line?.open) return keepDirect(); clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } peer = null; line = mine; detourFirst = true; } seen = Date.now(); receive(d); }, () => { if (line === mine) { clearTimeout(timer); timer = setTimeout(connect, 500); } }); };
+  const keepDirect = () => { clearTimeout(detourTimer); if (!detour) return; dropDetour(); send(hello()); };
+  const end = () => { active = false; dropDetour(); if (line?.near) line.close(); clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } peer = line = null; };
   function connect() {
     if (!active) return; clearTimeout(timer); if (line?.near) line.close();
-    if (near()) { seen = Date.now(); line = near().link((d) => { seen = Date.now(); receive(d); }); send({ t: 'hello', id: me.id, name: me.name, av: me.av }); return; }
-    try { peer?.destroy(); } catch { /* gone */ } line = null; tries++;
+    if (near()) { seen = Date.now(); line = near().link((d) => { seen = Date.now(); receive(d); }); send(hello()); return; }
+    if (line === detour) dropDetour(); try { peer?.destroy(); } catch { /* gone */ } line = null; tries++; if (!detour) { clearTimeout(detourTimer); detourTimer = setTimeout(openDetour, detourFirst ? 0 : 2500); }
+    if (query.has('detour')) { openDetour(); return; } // ?detour: a check that the detour works, without the direct line
     const mine = peer = new Peer(peerOptions()), again = (ms) => { if (mine !== peer || !active) return; clearTimeout(timer); timer = setTimeout(connect, ms); };
     again(9000);
     mine.on('open', () => { if (mine !== peer) return; const l = mine.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      l.on('open', () => { if (mine !== peer) return; line = l; seen = Date.now(); send({ t: 'hello', id: me.id, name: me.name, av: me.av }); again(7000); });
-      l.on('data', (d) => { if (mine !== peer) return; clearTimeout(timer); seen = Date.now(); receive(d); }); l.on('close', () => again(500)); l.on('error', () => again(1200)); });
-    mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'peer-unavailable' && !joined && tries >= 3) { end(); if (!code0) { code = ''; store.set('code', ''); } form(t('notfound')); return; } again(1800); });
+      l.on('open', () => { if (mine !== peer) return; line = l; seen = Date.now(); send(hello()); again(7000); });
+      l.on('data', (d) => { if (mine !== peer) return; clearTimeout(timer); keepDirect(); seen = Date.now(); receive(d); }); l.on('close', () => again(500)); l.on('error', () => again(1200)); });
+    mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'peer-unavailable' && !joined && tries >= 4) { end(); if (!code0) { code = ''; store.set('code', ''); } form(t('notfound')); return; } again(1800); });
   }
   setInterval(() => { if (!active) return; if (line?.open) send({ t: 'hb' }); const quiet = Date.now() - seen; if (joined && quiet > 9000) { clearTimeout(timer); seen = Date.now(); connect(); } banner(joined && (quiet > 5000 || !line?.open) ? t('lost') : ''); }, 2000);
   const banner = (s) => { let b = $('#banner'); if (!s) return b?.remove(); if (!b) { b = document.createElement('div'); b.id = 'banner'; b.setAttribute('role', 'status'); document.body.append(b); } b.textContent = s; };
@@ -68,7 +73,7 @@ function phone(code0) {
   }
   const mount = (s, practice) => { stopGame?.(); const id = V.game + '-' + V.step, now = { at: 0 };
     stopGame = playGame($('#game'), { kind: s.race, skin: s.skin, ed: V.ed, av: V.you.av, seed: V.seed + V.step, from: practice ? 0 : progress[id] || 0, practice, unit: s.unit, goal: s.goal, rivals: (ease = true) => { if (ease) foes.forEach((o) => { o.p += (o.to - o.p) * .07; }); return foes; },
-      onMove: (p) => { progress[id] = p; if (Date.now() - now.at > 160) { now.at = Date.now(); send({ t: 'prog', step: V.step, p }); } },
+      onMove: (p) => { progress[id] = p; if (Date.now() - now.at > (line?.pace || 160)) { now.at = Date.now(); send({ t: 'prog', step: V.step, p }); } },
       onDone: () => { doneMs[id] = Math.round(performance.now() - raceStart); finish(id); } }); };
   const finish = (id) => { send({ t: 'done', step: V.step, ms: doneMs[id] }); const c = $('#count'); if (c) c.textContent = t('finished') + (foes.length ? `: ${1 + foes.filter((o) => o.to >= 100).length} ${t('of')} ${foes.length + 1}` : ''); };
   // left = time until the race closes; the first RACE_COUNT ms are the countdown.

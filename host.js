@@ -14,8 +14,9 @@ function host() {
 
   // Connection. The code stays the same, so a phone always finds its way back.
   const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('');
+  let detour = null, detourCode = '';
   function open() {
-    if (!S.code) { S.code = newCode(); save(); } try { peer?.destroy(); } catch { /* gone */ } const mine = peer = new Peer(PREFIX + S.code, peerOptions());
+    if (!S.code) { S.code = newCode(); save(); } if (detourCode !== S.code) { detour?.close(); detourCode = S.code; detour = Relay.host(S.code, (l, d) => { try { receive(l, d); } catch (e) { console.error(e); } }); } try { peer?.destroy(); } catch { /* gone */ } const mine = peer = new Peer(PREFIX + S.code, peerOptions());
     mine.on('open', () => { if (mine !== peer) return; busy = 0; note = ''; render(true); }); mine.on('connection', (l) => { l.on('data', (d) => { try { receive(l, d); } catch (e) { console.error(e); } }); });
     mine.on('error', (e) => { if (mine !== peer) return; if (e.type === 'unavailable-id') { if (++busy > 4 && S.phase === 'lobby' && !list().length) { S.code = newCode(); busy = 0; } setTimeout(() => mine === peer && open(), 1500); } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { note = t('nonet'); render(true); setTimeout(() => mine === peer && !mine.open && open(), 3000); } });
   }
@@ -99,7 +100,7 @@ function host() {
   const answered = () => `${Object.keys(S.answers).length} / ${online().length} ${t('answered')}`;
   const racers = () => { const o = raceOrder().filter((p) => p.id in S.done).map((p) => p.id); return list().map((p) => ({ id: p.id, name: p.name, av: p.av, p: S.prog[p.id] || 0, place: o.indexOf(p.id) + 1 })); };
   // Phones show the others on the track.
-  setInterval(() => { if (S.phase !== 'race') return; for (const id in S.players) try { if (lines[id]?.open) lines[id].send({ t: 'pos', all: list().filter((p) => p.id !== id && p.id in S.prog).map((p) => [p.av, Math.round(S.prog[p.id] * 10) / 10, p.name]) }); } catch { /* the phone reconnects */ } }, 350);
+  let round = 0; setInterval(() => { if (S.phase !== 'race') return; round++; for (const id in S.players) try { if (lines[id]?.open && round % (lines[id].pace || 1) === 0) lines[id].send({ t: 'pos', all: list().filter((p) => p.id !== id && p.id in S.prog).map((p) => [p.av, Math.round(S.prog[p.id] * 10) / 10, p.name]) }); } catch { /* the phone reconnects */ } }, 350);
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (b?.dataset.do === 'menu') return menu(!open_); if (!e.target.closest('.panel') || b) menu(false); if (!b) return; const d = b.dataset.do;
     if (b.dataset.ed) { S.ed = b.dataset.ed; save(); all(); render(true); } if (b.dataset.kick && confirm(`${S.players[b.dataset.kick]?.name}: ${t('remove')}`)) { const id = b.dataset.kick; try { lines[id]?.send({ t: 'bye' }); } catch { /* gone */ } delete S.players[id]; delete lines[id]; save(); render(true); }
