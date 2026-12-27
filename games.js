@@ -10,6 +10,20 @@ const SKINS = {
 SKINS.stork = { dust: '#ffffff' }; SKINS.drake = { dust: '#e9c9a4' };
 const UNITS = 8; // metres of track per percent of progress
 
+const wrap = (v, m) => ((v % m) + m) % m;
+// Backdrops of the flying race, shared by the phone and the big screen. pos = pixels flown.
+function caveBack(g, w, h, pos, hash) {
+      const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#1d1530'); s.addColorStop(.6, '#43294a'); s.addColorStop(1, '#17394e'); g.fillStyle = s; g.fillRect(-20, -20, w + 40, h + 40);
+      for (let i = 0; i < 4; i++) { const x = wrap(i * w * .5 - pos * .18, w * 2) - w * .4, q = h * (.45 + (i % 2) * .2), l = g.createRadialGradient(x, q, 4, x, q, h * .42); l.addColorStop(0, ['rgba(255,176,84,.55)', 'rgba(90,200,220,.4)'][i % 2]); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(-20, 0, w + 40, h); }
+      for (const [k, col, n, m] of [[.25, '#3a2745', 9, .3], [.5, '#54364f', 7, .2]]) { const W2 = w * 1.6; for (let i = 0; i < n; i++) { const x = wrap(i * W2 / n - pos * k, W2) - w * .3, a = h * (m * .5 + hash(i + n) * m), b = w * .07; poly(g, col, [[x - b, -5], [x + b, -5], [x + 2, a]]); poly(g, col, [[x + b - b, h * .92], [x + b * 3, h * .92], [x + b * 1.4, h * .92 - a * .8]]); } }
+      g.fillStyle = '#1c6078'; g.fillRect(-20, h * .92, w + 40, h * .1); for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(160,230,240,.45)'; g.fillRect(wrap(i * 67 - pos, w + 80) - 60, h * (.935 + (i % 4) * .016), 34, 2); }
+}
+function fieldBack(g, w, h, pos, hash, pano, p) {
+      const pw = w * 1.8; if (pano) g.drawImage(pano, -clamp(p / 100) * (pw - w), 0, pw, h);
+      for (let i = 0; i < 5; i++) { const x = wrap(i * w * .5 - pos * .3, w * 2.5) - w * .4, q = h * (.14 + hash(i) * .3); for (const [a, b, m] of [[-1.3, .15, .8], [0, 0, 1.15], [1.3, .2, .85]]) blob(g, x + a * h * .05, q + b * h * .05, h * .065 * m, h * .035 * m, 'rgba(255,255,255,.85)'); }
+      g.fillStyle = '#6aa84a'; g.fillRect(-20, h * .93, w + 40, h * .1); for (let i = 0; i < 14; i++) { const x = wrap(i * 62 - pos, 868) - 80, q = h * .95; limb(g, '#4d8a37', 3, [[x, q], [x, q - 26]]); blob(g, x, q - 28, 9, 9, '#ffcb1f'); blob(g, x, q - 28, 4.5, 4.5, '#6b4322'); }
+}
+
 function playGame(el, { kind, skin, ed, av, seed, from = 0, practice, unit, goal, onMove, onDone, rivals = () => [] }) {
   const W = ed === 'winter';
   let p = from, v = 0, done = false, last = performance.now(), raf = 0, fx = null, clock = 0, shake = 0, place = 0;
@@ -128,19 +142,14 @@ function playGame(el, { kind, skin, ed, av, seed, from = 0, practice, unit, goal
 
   // Flying, seen from the side: over the fields of Prekmurje or through the caves.
   function fly(dt) {
-    const w = box.width, h = box.height, cave = skin === 'drake', K = h * .15, X0 = w * .24, sx = (y) => X0 + (y - p) * K, pos = p * K, wrap = (v, m) => ((v % m) + m) % m;
-    slow = Math.max(0, slow - dt / .9); boost = Math.max(0, boost - dt / 1.3); move(3.7 * (1 - .7 * slow) * (boost ? 1.6 : 1) * dt);
+    const w = box.width, h = box.height, cave = skin === 'drake', K = h * .15, X0 = w * .24, sx = (y) => X0 + (y - p) * K, pos = p * K;
+    slow = Math.max(0, slow - dt / 1.7); boost = Math.max(0, boost - dt / 1.6); move(3.4 * (1 - .85 * slow) * (boost ? 1.8 : 1) * dt);
     vy = clamp(vy + (hold ? -2.7 : 2) * dt, -.68, .68); fy += vy * dt; if (fy < .2 || fy > .88) { fy = clamp(fy, .2, .88); vy = 0; }
     const y = fy * h, R = Math.min(h * .17, 74);
     if (cave) {
-      const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#1d1530'); s.addColorStop(.6, '#43294a'); s.addColorStop(1, '#17394e'); g.fillStyle = s; g.fillRect(-20, -20, w + 40, h + 40);
-      for (let i = 0; i < 4; i++) { const x = wrap(i * w * .5 - pos * .18, w * 2) - w * .4, q = h * (.45 + (i % 2) * .2), l = g.createRadialGradient(x, q, 4, x, q, h * .42); l.addColorStop(0, ['rgba(255,176,84,.55)', 'rgba(90,200,220,.4)'][i % 2]); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(-20, 0, w + 40, h); }
-      for (const [k, col, n, m] of [[.25, '#3a2745', 9, .3], [.5, '#54364f', 7, .2]]) { const W2 = w * 1.6; for (let i = 0; i < n; i++) { const x = wrap(i * W2 / n - pos * k, W2) - w * .3, a = h * (m * .5 + hash(i + n) * m), b = w * .07; poly(g, col, [[x - b, -5], [x + b, -5], [x + 2, a]]); poly(g, col, [[x + b - b, h * .92], [x + b * 3, h * .92], [x + b * 1.4, h * .92 - a * .8]]); } }
-      g.fillStyle = '#1c6078'; g.fillRect(-20, h * .92, w + 40, h * .1); for (let i = 0; i < 12; i++) { g.fillStyle = 'rgba(160,230,240,.45)'; g.fillRect(wrap(i * 67 - pos, w + 80) - 60, h * (.935 + (i % 4) * .016), 34, 2); }
+      caveBack(g, w, h, pos, hash);
     } else {
-      const pw = w * 1.8; if (pano) g.drawImage(pano, -clamp(p / 100) * (pw - w), 0, pw, h);
-      for (let i = 0; i < 5; i++) { const x = wrap(i * w * .5 - pos * .3, w * 2.5) - w * .4, q = h * (.14 + hash(i) * .3); for (const [a, b, m] of [[-1.3, .15, .8], [0, 0, 1.15], [1.3, .2, .85]]) blob(g, x + a * h * .05, q + b * h * .05, h * .065 * m, h * .035 * m, 'rgba(255,255,255,.85)'); }
-      g.fillStyle = '#6aa84a'; g.fillRect(-20, h * .93, w + 40, h * .1); for (let i = 0; i < 14; i++) { const x = wrap(i * 62 - pos, 868) - 80, q = h * .95; limb(g, '#4d8a37', 3, [[x, q], [x, q - 26]]); blob(g, x, q - 28, 9, 9, '#ffcb1f'); blob(g, x, q - 28, 4.5, 4.5, '#6b4322'); }
+      fieldBack(g, w, h, pos, hash, pano, p);
     }
     for (let i = 0; i < course.length; i++) { const o = course[i], x = sx(o.y); if (x < -h * .3 || x > w + h * .3) continue;
       if (o.star) { if (!hits.has(i)) { const S0 = h * .16; g.drawImage(stamp('star'), x - S0 / 2, o.c * h - S0 * .55 + Math.sin(clock * 5 + i) * 3, S0, S0); } continue; }
@@ -171,7 +180,7 @@ function playGame(el, { kind, skin, ed, av, seed, from = 0, practice, unit, goal
     const dt = Math.min(.05, (now - last) / 1000), w = box.width, h = box.height; last = now; clock += dt; if (!w) { size(); raf = requestAnimationFrame(frame); return; }
     if (kind === 'stroke') { const d = v * Math.min(1, dt * 5); v -= d; if (d > .0005) move(d); phase += (phaseTo - phase) * Math.min(1, dt * 9); }
     if (kind === 'steer') {
-      slow = Math.max(0, slow - dt / 1.1); boost = Math.max(0, boost - dt / 1.3); move(3.9 * (1 - .75 * slow) * (1 + .6 * (boost > 0 ? 1 : 0)) * dt); laneX += (lane - laneX) * Math.min(1, dt * 13);
+      slow = Math.max(0, slow - dt / 2); boost = Math.max(0, boost - dt / 1.6); move(3.6 * (1 - .88 * slow) * (boost ? 1.8 : 1) * dt); laneX += (lane - laneX) * Math.min(1, dt * 13);
       course.forEach((o, i) => { if (hits.has(i) || Math.abs(o.y - p) >= .55 || Math.abs(laneX - o.l) >= .5) return; hits.add(i); const x = laneScreen(laneX), y = h * .7; if (o.star) { boost = 1; buzz(20); say('⚡', true); Snd.play('star'); dots.add(26, () => { const q = Math.random() * TAU; return { x, y, vx: Math.cos(q) * 210, vy: Math.sin(q) * 210, r: 3 + Math.random() * 4, c: '#ffd23f' }; }); } else { slow = 1; boost = 0; shake = .4; buzz(90); Snd.play('crash'); dots.add(34, () => { const q = Math.random() * TAU; return { x, y, vx: Math.cos(q) * 260, vy: Math.sin(q) * 240 - 90, gy: 500, r: 3 + Math.random() * 6, c: SKINS[skin].dust }; }); } });
     }
     shake = Math.max(0, shake - dt); g.save(); if (shake) g.translate(Math.sin(clock * 71) * shake * 22, Math.cos(clock * 57) * shake * 16);
@@ -183,28 +192,43 @@ function playGame(el, { kind, skin, ed, av, seed, from = 0, practice, unit, goal
   return () => { done = true; cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', onKey); removeEventListener('keyup', release); removeEventListener('pointerup', release); removeEventListener('pointercancel', release); };
 }
 
-// The big screen during a race. players() gives [{ name, av, p, place }].
-function raceView(cv, { kind, skin, players }) {
-  const g = cv.getContext('2d'), dots = particles(), now = {}, W = ['ski', 'xc', 'skijump'].includes(skin); let raf = 0, last = performance.now(), clock = 0, w = 0, h = 0, bg = null;
-  const COL = { ski: ['#ffffff', '#e3ecfb'], xc: ['#ffffff', '#e3ecfb'], skijump: ['#ffffff', '#dfe9fa'], bike: ['#dcc79f', '#cfb789'], row: ['#3aa5c6', '#2089ae'], rock: ['#ece5d2', '#cfc6ae'], stork: ['#d9f0fb', '#86c8ec'], drake: ['#6a4a68', '#2c2040'] }[skin];
-  const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); w = r.width; h = r.height; cv.width = w * d; cv.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); bg = null; };
-  size(); addEventListener('resize', size);
+// The big screen during a race: the camera rides along with the leader. players() gives [{ id, name, av, p, place }].
+function raceView(cv, { kind, skin, ed, players }) {
+  const g = cv.getContext('2d'), dots = particles(), now = {}, W = ed === 'winter', air = kind === 'fly', cave = skin === 'drake', water = skin === 'row' || skin === 'rock', hash = (n) => { const q = Math.sin(n * 127.1 + 5) * 43758.5453; return q - Math.floor(q); };
+  const GROUND = { ski: ['#dfe9fa', '#ffffff'], xc: ['#dfe9fa', '#ffffff'], skijump: ['#d3e0f6', '#ffffff'], bike: ['#d3bd92', '#e3d0a8'], row: ['#6fc3d6', '#1c7fa5'], rock: ['#8fe6d8', '#0c7f92'] }[skin], SIDE = { skijump: ['fir', 'fir', 'snowrock'], rock: ['firs', 'rock', 'firs'] }[skin] || SKINS[skin].side;
+  const TILT = ['ski', 'skijump'].includes(skin) ? .07 : 0; let last = performance.now(), clock = 0, w = 0, h = 0, hz = 0, pano = null, lead = 0;
+  const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); w = r.width; h = r.height; cv.width = w * d; cv.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); hz = h * .4; pano = w && !cave ? panorama(w, air ? h : hz + TILT * w / 2 + 2, ed, skin) : null; };
+  size(); addEventListener('resize', size); const edge = (x) => (x - w / 2) * TILT;
   function frame(t0) {
-    if (!cv.isConnected) { removeEventListener('resize', size); return; } const dt = Math.min(.05, (t0 - last) / 1000); last = t0; clock += dt; const L = players(), n = Math.max(1, L.length), top = h * .05, rowH = (h * .93 - top) / n, H = Math.min(rowH * (n > 6 ? 1.25 : 1), h * .3, w * .13), x0 = w * .1 + H * .5, x1 = w * .93 - H * .35;
-    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, COL[1]); s.addColorStop(1, COL[0]); g.fillStyle = s; g.fillRect(0, 0, w, h);
-    if (skin === 'bike') { g.fillStyle = '#8dbb5e'; g.fillRect(0, 0, w, top); g.fillRect(0, h * .985, w, h); }
-    for (let i = 0; i < n * 7; i++) { const y = top + ((i * 61) % 100) / 100 * (h - top), q = ((i * 173 + (skin === 'row' ? clock * 14 : 0)) % (w + 80)) - 40; g.fillStyle = W ? 'rgba(150,178,225,.35)' : ['bike', 'rock'].includes(skin) ? 'rgba(140,110,60,.25)' : 'rgba(255,255,255,.4)'; g.fillRect(q, y, 24 + (i * 7) % 40, Math.max(2, h * .006)); }
-    for (let i = 0; i < 2; i++) for (let j = 0; j * h * .035 < h; j++) { g.fillStyle = (i + j) % 2 ? '#1b2a41' : '#fff'; g.fillRect(x1 + H * .42 + i * h * .035, j * h * .035, h * .035, h * .035); }
-    L.forEach((o, i) => { const y = top + rowH * (i + .86), q = now[o.id] ||= { x: o.p, from: o.p, to: o.p, t: 1, won: o.p >= 100 }; if (kind === 'jump') { if (o.p !== q.to) { q.from = q.x; q.to = o.p; q.t = 0; } q.t = Math.min(1, q.t + dt / .8); q.x = q.from + (q.to - q.from) * q.t; } else q.x += (o.p - q.x) * Math.min(1, dt * 5);
-      const x = x0 + (x1 - x0) * q.x / 100, c = COLOURS[o.av], arc = kind === 'jump' ? Math.sin(q.t * Math.PI) * Math.min(rowH * .8, H * .8) : kind === 'fly' ? H * (.1 + .05 * Math.sin(clock * 4 + i)) : 0; if (i) { g.strokeStyle = W ? 'rgba(130,160,215,.5)' : 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.setLineDash([12, 12]); g.beginPath(); g.moveTo(0, top + rowH * i); g.lineTo(w, top + rowH * i); g.stroke(); g.setLineDash([]); }
-      const tr = g.createLinearGradient(x0 - H * .5, 0, x, 0); tr.addColorStop(0, 'rgba(255,255,255,0)'); tr.addColorStop(1, c); g.globalAlpha = .5; g.fillStyle = tr; g.fillRect(x0 - H * .5, y - H * .07, x - x0 + H * .3, H * .1); g.globalAlpha = 1; blob(g, x, y, H * .36, H * .06, 'rgba(20,40,80,.22)');
-      const go = Math.abs(o.p - q.x) > .3 || kind === 'steer'; if (o.p > 0 && o.p < 100 && go && Math.random() < .5) dots.add(1, () => ({ x: x - H * .35, y: y - 3, vx: -60 - Math.random() * 60, vy: -30 - Math.random() * 50, gy: 160, r: 2 + Math.random() * H * .04, c: skin === 'bike' ? '#b89c66' : '#fff', fade: 2 }));
-      if (o.p >= 100 && !q.won) { q.won = 1; dots.add(40, (k) => ({ x, y: y - H * .5, vx: (Math.random() - .5) * 420, vy: -Math.random() * 320, gy: 420, r: 3 + Math.random() * 4, c: ['#ffd23f', '#e2452f', '#2d62d8', '#2ecc71'][k % 4], fade: .8 })); }
-      riderSide(g, skin, x, y - arc, H * .92, o.av, skin === 'bike' || skin === 'xc' || skin === 'row' ? clock * (skin === 'bike' ? 9 : 6) * (o.p > 0 && o.p < 100 ? 1 : 0) + i : clock * 8, arc > 4);
-      const fs = clamp(rowH * .3, 11, h * .055); g.font = `600 ${fs}px Fredoka, sans-serif`; const tw = g.measureText(o.name).width + fs * 1.1; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(-20, top + rowH * (i + .5) - fs * .75, tw + 20, fs * 1.5, fs * .75) : g.rect(0, top + rowH * (i + .5) - fs * .75, tw, fs * 1.5); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(o.name, fs * .45, top + rowH * (i + .5) + fs * .06);
-      if (o.place) { g.font = `700 ${fs * 1.6}px Fredoka, sans-serif`; g.textAlign = 'right'; g.fillStyle = '#1b2a41'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(o.place, w - fs * .4, top + rowH * (i + .5)); g.fillText(o.place, w - fs * .4, top + rowH * (i + .5)); } g.textBaseline = 'alphabetic';
+    if (!cv.isConnected) { removeEventListener('resize', size); return; } const dt = Math.min(.05, (t0 - last) / 1000); last = t0; clock += dt; const L = players(), n = Math.max(1, L.length);
+    for (const o of L) { const q = now[o.id] ||= { x: o.p, from: o.p, to: o.p, t: 1, won: o.p >= 100 }; if (kind === 'jump') { if (o.p !== q.to) { q.from = q.x; q.to = o.p; q.t = 0; } q.t = Math.min(1, q.t + dt / .8); q.x = q.from + (q.to - q.from) * q.t; } else q.x += (o.p - q.x) * Math.min(1, dt * 5); }
+    lead += (Math.max(0, ...L.map((o) => now[o.id].x)) - lead) * Math.min(1, dt * 6);
+    const PX = w * .045, scroll = lead * PX, xL = w * (.34 + .4 * clamp(lead / 14)), top = air ? h * .26 : hz + (h - hz) * .08, rowH = (h * .9 - top) / n, H = Math.min(clamp(rowH * 1.25, h * .13, h * .24), w * .3);
+    if (cave) caveBack(g, w, h, scroll, hash); else if (air) fieldBack(g, w, h, scroll, hash, pano, lead);
+    else {
+      if (pano) g.drawImage(pano, -clamp(lead / 100) * w * .8, 0, w * 1.8, hz + TILT * w / 2 + 2); if (skin === 'row') island(g, w * .62 - lead * w * .002, hz + 2, h * .09);
+      const s = g.createLinearGradient(0, hz, 0, h); s.addColorStop(0, GROUND[0]); s.addColorStop(1, GROUND[1]); poly(g, s, [[0, hz + edge(0)], [w, hz + edge(w)], [w, h], [0, h]]);
+      if (skin === 'bike') { poly(g, '#8dbb5e', [[0, hz], [w, hz], [w, top], [0, top]]); poly(g, '#8dbb5e', [[0, h * .93], [w, h * .93], [w, h], [0, h]]); }
+      for (let i = 0; i < 70; i++) { const y = top + hash(i) * (h - top), k = .75 + .5 * (y - hz) / (h - hz), x = wrap(hash(i + 90) * (w + 160) - scroll * k - (water ? clock * 12 : 0), w + 160) - 80; g.fillStyle = water ? 'rgba(255,255,255,.4)' : skin === 'bike' ? 'rgba(140,110,60,.25)' : 'rgba(140,170,222,.35)'; g.fillRect(x, y + edge(x), (26 + i % 5 * 10) * k, Math.max(2, h * .005 * k)); }
+      const STEP = w * .085, first = Math.floor(scroll / STEP) - 1; for (let i = first; i < first + 15; i++) { if (hash(i) > .8) continue; const x = i * STEP - scroll + hash(i + 7) * STEP * .5, name = SIDE[Math.floor(hash(i + 3) * SIDE.length)], q = h * (['swan', 'buoy', 'snowman', 'snowrock', 'rock'].includes(name) ? .1 : name === 'house' ? .2 : name === 'reed' ? .13 : .17 + hash(i + 5) * .06); g.drawImage(stamp(name), x - q / 2, hz + (h - hz) * .05 + edge(x) - q * .97, q, q); }
+      g.strokeStyle = W ? 'rgba(110,145,210,.45)' : 'rgba(255,255,255,.5)'; g.lineWidth = 3; g.setLineDash([24, 20]); g.lineDashOffset = scroll % 44; for (let i = 0; i <= n; i++) { const y = top + rowH * i; g.beginPath(); g.moveTo(0, y + edge(0)); g.lineTo(w, y + edge(w)); g.stroke(); } g.setLineDash([]);
+    }
+    const goal = xL + (100 - lead) * PX, c = h * .03; if (goal < w + c * 2) for (let i = 0; i < 2; i++) for (let j = 0, y = air ? 0 : top; y < h * (air ? 1 : .93); j++, y += c) { g.fillStyle = (i + j) % 2 ? '#1b2a41' : '#fff'; g.fillRect(goal + H * .4 + i * c, y + edge(goal), c + 1, c + 1); }
+    L.forEach((o, i) => {
+      const q = now[o.id], x = xL - w * .56 * (1 - Math.exp(-Math.max(0, lead - q.x) / 14)), base = top + rowH * (i + .88) + edge(x), up = kind === 'jump' ? Math.sin(q.t * Math.PI) * H * .9 : air ? H * (.1 + .06 * Math.sin(clock * 3 + i * 1.7)) : 0, col = COLOURS[o.av], moving = o.p > 0 && o.p < 100;
+      q.sx = x; q.sy = base - up; if (!air) blob(g, x, base, H * .4 * (1 - up / H * .4), H * .07, 'rgba(20,40,80,.22)');
+      if (moving) { const tr = g.createLinearGradient(x - w * .13, 0, x, 0); tr.addColorStop(0, 'rgba(255,255,255,0)'); tr.addColorStop(1, col); g.globalAlpha = .55; g.fillStyle = tr; g.fillRect(x - w * .13, base - up - H * (air ? .3 : .08), w * .13, H * .09); g.globalAlpha = 1; if (Math.random() < .5) dots.add(1, () => ({ x: x - H * .35, y: base - up - 3, vx: -120 - Math.random() * 140, vy: -30 - Math.random() * 60, gy: air ? 0 : 200, r: 2 + Math.random() * H * .04, c: skin === 'bike' ? '#b89c66' : '#fff', fade: 2 })); }
+      if (kind === 'jump' && q.t >= 1 && q.land === 0) dots.add(16, () => ({ x, y: base, vx: (Math.random() - .5) * 240, vy: -80 - Math.random() * 200, gy: 520, r: 2 + Math.random() * H * .045, c: '#fff', fade: 1.4 })); q.land = q.t >= 1 ? 1 : 0;
+      if (o.p >= 100 && !q.won) { q.won = 1; dots.add(50, (k) => ({ x, y: base - H * .5, vx: (Math.random() - .5) * 520, vy: -Math.random() * 420, gy: 480, r: 3 + Math.random() * 5, c: ['#ffd23f', '#e2452f', '#2d62d8', '#2ecc71'][k % 4], fade: .7 })); }
+      if (skin === 'rock' && up < 4) { blob(g, x, base, H * .42, H * .1, 'rgba(255,255,255,.55)'); head(g, x, base - H * .16 + Math.sin(clock * 3 + i) * H * .02, H * .24, o.av, 1, false); }
+      else riderSide(g, skin, x, base - up, H * .95, o.av, ['bike', 'xc', 'row'].includes(skin) ? clock * (skin === 'bike' ? 9 : 6) * (moving ? 1 : 0) + i : clock * 8 + i, up > 4 && !air);
     });
-    dots.draw(g, dt); raf = requestAnimationFrame(frame);
+    // Names last, so nobody hides them
+    L.forEach((o, i) => {
+      const q = now[o.id], x = q.sx, base = q.sy, col = COLOURS[o.av], fs = clamp(rowH * .46, 12, h * .034), label = (o.place ? o.place + '. ' : '') + o.name; g.font = `600 ${fs}px Fredoka, sans-serif`; const tw = g.measureText(label).width + fs; tag(g, label, Math.max(tw / 2 + 6, x - H * .62 - tw / 2), base - H * .3, col, fs);
+    });
+    if (W && !cave && Math.random() < .8) dots.add(1, () => ({ x: Math.random() * w * 1.2, y: -5, vx: -90, vy: 130 + Math.random() * 90, r: 1.5 + Math.random() * 3, fade: .2 }));
+    dots.draw(g, dt); requestAnimationFrame(frame);
   }
-  raf = requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
 }

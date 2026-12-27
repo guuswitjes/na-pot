@@ -38,7 +38,7 @@ const STOPS = {
         w: ['Hij versloeg er een draak. Daarom staat die nog steeds in het stadswapen.', 'He defeated a dragon there, which is still on the city’s coat of arms.', 'Tam je premagal zmaja, ki je še danes v mestnem grbu.'] }] },
     { id: 'postojna', name: 'Postojna', at: [14.214, 45.775], scene: 'cave', qs: [
       { q: ['Hoelang kan de olm, het beroemde grotdiertje, zonder eten?', 'How long can the olm, the famous cave animal, go without food?', 'Kako dolgo lahko človeška ribica preživi brez hrane?'],
-        a: [['Tot 10 jaar', 'Up to 10 years', 'Do 10 let'], ['Tot 10 dagen', 'Up to 10 days', 'Do 10 dni'], ['Tot 3 maanden', 'Up to 3 months', 'Do 3 mesece'], ['Tot 1 jaar', 'Up to 1 year', 'Do 1 leta']],
+        a: [['Tot 10 jaar', 'Up to 10 years', 'Do 10 let'], ['Tot 10 dagen', 'Up to 10 days', 'Do 10 dni'], ['Tot 3 maanden', 'Up to 3 months', 'Do 3 mesecev'], ['Tot 1 jaar', 'Up to 1 year', 'Do 1 leta']],
         w: ['Hij is blind, leeft altijd in het donker en kan waarschijnlijk wel 100 worden.', 'It is blind, always lives in the dark and can probably reach 100.', 'Je slepa, vedno živi v temi in verjetno dočaka tudi 100 let.'] },
       { q: ['Hoe lang is het grottenstelsel van Postojna?', 'How long is the Postojna cave system?', 'Kako dolg je Postojnski jamski sistem?'],
         a: [['Ongeveer 24 km', 'About 24 km', 'Približno 24 km'], ['Ongeveer 5 km', 'About 5 km', 'Približno 5 km'], ['Ongeveer 12 km', 'About 12 km', 'Približno 12 km'], ['Ongeveer 80 km', 'About 80 km', 'Približno 80 km']],
@@ -197,6 +197,8 @@ const UI = {
   left: ['Links', 'Left', 'Levo'], right: ['Rechts', 'Right', 'Desno'], jump: ['Spring', 'Jump', 'Skoči'],
   finished: ['Binnen', 'Finished', 'V cilju'], perfect: ['Perfect', 'Perfect', 'Odlično'], nice: ['Mooi', 'Nice', 'Lepo'], short: ['Te kort', 'Too short', 'Prekratko'],
   final: ['Eindstand', 'Final result', 'Končni rezultat'], winner: ['wint de reis', 'wins the trip', 'je na 1. mestu'], again: ['Nog een keer', 'Play again', 'Še enkrat'], other: ['Andere editie', 'Other edition', 'Druga izdaja'],
+  winners: ['winnen de reis', 'win the trip', 'so na 1. mestu'], winners2: ['winnen de reis', 'win the trip', 'sta na 1. mestu'], youWin: ['Jij wint de reis', 'You win the trip', 'Tvoja je zmaga'],
+  menu: ['Menu', 'Menu', 'Meni'], aboard: ['Wie gaan er mee', 'Who is coming along', 'Kdo gre z nami'], soon: ['Het spel begint zo', 'The game starts soon', 'Igra se kmalu začne'],
   notfound: ['Dit spel is niet gevonden. Klopt de code, en staat het spel open op het grote scherm?', 'Game not found. Is the code right, and is the game open on the big screen?', 'Igre ni mogoče najti. Je koda pravilna in igra odprta na velikem zaslonu?'],
   full: ['Dit spel is vol (12 spelers).', 'This game is full (12 players).', 'Igra je polna (12 igralcev).'],
   lost: ['Verbinding weg. We proberen het opnieuw.', 'Connection lost. Trying again.', 'Povezava prekinjena. Poskušamo znova.'],
@@ -208,6 +210,12 @@ const UI = {
   playToo: ['Speel zelf mee', 'Play along here', 'Igraj tudi tukaj'], mine: ['Mijn scherm', 'My screen', 'Moj zaslon'], big: ['Groot scherm', 'Big screen', 'Veliki zaslon'],
   quit: ['Stoppen', 'Quit', 'Končaj'], sure: ['Spel stoppen en terug naar het begin?', 'Stop the game and go back to the start?', 'Končam igro in grem na začetek?'], remove: ['verwijderen?', 'remove?', 'odstranim?'],
 };
+// Prizes at the end: two for the quiz and one per race.
+const AWARDS = {
+  quick: ['⚡', ['Snelste goede antwoord', 'Fastest correct answer', 'Najhitrejši pravilen odgovor']], most: ['🧠', ['Meeste goede antwoorden', 'Most correct answers', 'Največ pravilnih odgovorov']],
+  row: ['🚣', ['Beste roeier', 'Best rower', 'Zmaga v čolnu']], bike: ['🚴', ['Beste fietser', 'Best cyclist', 'Zmaga na kolesu']], rock: ['💦', ['Beste rotsspringer', 'Best rock jumper', 'Zmaga v skokih s skal']], stork: ['🪽', ['Beste ooievaarsvlieger', 'Best stork rider', 'Zmaga na štorklji']],
+  ski: ['⛷️', ['Beste skiër', 'Best skier', 'Zmaga na smučeh']], drake: ['🐉', ['Beste drakenrijder', 'Best dragon rider', 'Zmaga na zmaju']], xc: ['🎿', ['Beste langlaufer', 'Best cross-country skier', 'Zmaga v teku na smučeh']], skijump: ['🏔️', ['Beste skivlieger', 'Best ski flyer', 'Zmaga v poletih']],
+};
 const BUDDIES = { dragon: '🐉', bear: '🐻', horse: '🐴', bee: '🐝', fox: '🦊', wolf: '🐺', owl: '🦉', sheep: '🐑', fish: '🐟', eagle: '🦅', cat: '🐱', frog: '🐸' };
 const COLOURS = { dragon: '#2f9e5b', bear: '#a5673f', horse: '#7d8bb0', bee: '#e0a100', fox: '#e2672a', wolf: '#5b6b7f', owl: '#8c6bb8', sheep: '#d98cab', fish: '#1a93c4', eagle: '#7a4b2a', cat: '#d6493f', frog: '#6fae1f' };
-if (typeof module !== 'undefined') module.exports = { STOPS, HOWTO, UI, BUDDIES, COLOURS, LANGS };
+if (typeof module !== 'undefined') module.exports = { STOPS, HOWTO, UI, BUDDIES, COLOURS, LANGS, AWARDS };

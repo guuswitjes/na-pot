@@ -131,6 +131,13 @@ function island(g, x, y, s) {
   for (let i = 0; i < 8; i++) blob(g, x + (-.8 + i * .23) * s, y - s * .1, s * .13, s * .13, '#4d9a63'); poly(g, '#e6dcc5', [[x - s * .05, y - s * .24], [x + s * .05, y - s * .24], [x + s * .12, y + s * .03], [x - s * .1, y + s * .03]]);
 }
 
+// Paper confetti over the whole screen, for the finish.
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const c = document.createElement('canvas'), g = c.getContext('2d'), w = c.width = innerWidth, h = c.height = innerHeight, k = Math.max(5, Math.min(w, h) * .012); c.className = 'confetti'; document.body.append(c);
+  const P = Array.from({ length: 170 }, (_, i) => ({ x: Math.random() * w, y: -Math.random() * h * 1.1, v: h * (.2 + Math.random() * .22), a: Math.random() * TAU, s: 2 + Math.random() * 5, c: ['#ffd23f', '#e2452f', '#2d62d8', '#2ecc71', '#ffffff', '#ff8fc0'][i % 6] })), t0 = performance.now(); let last = t0;
+  requestAnimationFrame(function fall(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; g.clearRect(0, 0, w, h); let left = 0; for (const p of P) { p.y += p.v * dt; p.a += p.s * dt; if (p.y > h + 20) { if (now - t0 > 4500) continue; p.y = -20; } left++; g.save(); g.translate(p.x + Math.sin(p.a * .7) * k * 3, p.y); g.rotate(p.a); g.scale(1, Math.cos(p.a * 1.7)); g.fillStyle = p.c; g.fillRect(-k, -k * .6, k * 2, k * 1.2); g.restore(); } if (left && now - t0 < 12000) requestAnimationFrame(fall); else c.remove(); });
+}
+
 // Small moving dots: snow, spray, dust and sparks.
 function particles() {
   const P = []; return {
