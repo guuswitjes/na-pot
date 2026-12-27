@@ -34,7 +34,7 @@ function playGame(el, { kind, skin, ed, av, seed, from = 0, practice, unit, goal
   let lane = 1, laneX = 1, slow = 0, boost = 0, next = 0; const hits = new Set(), course = [];
   if (kind === 'steer') { const r = rng(seed); for (let y = 9; y < 96; y += 4.6) { const l = Math.floor(r() * 3), k = r(); if (k < .24) course.push({ y, l, star: 1 }); else { course.push({ y, l, e: r() }); if (k > .62) course.push({ y, l: (l + 1 + Math.floor(r() * 2)) % 3, e: r() }); } } }
   // Flying: hold to climb, let go to sink. Heights run from 0 (top) to 1 (bottom).
-  let hold = false, fy = .45, vy = 0; const GAP = .24;
+  let hold = false, fy = .45, vy = 0; const GAP = .28;
   if (kind === 'fly') { const r = rng(seed); let c = .5; for (let y = 8; y < 97; y += 5.4) { c = clamp(c + (r() - .5) * .75, .3, .68); course.push({ y, c }); if (r() < .6) course.push({ y: y + 2.7, star: 1, c: clamp(c + (r() - .5) * .4, .2, .75) }); } }
   const release = () => { hold = false; };
   addEventListener('pointerup', release); addEventListener('pointercancel', release);
