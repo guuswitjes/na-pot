@@ -198,6 +198,7 @@ const UI = {
   finished: ['Binnen', 'Finished', 'V cilju'], perfect: ['Perfect', 'Perfect', 'Odlično'], nice: ['Mooi', 'Nice', 'Lepo'], short: ['Te kort', 'Too short', 'Prekratko'],
   final: ['Eindstand', 'Final result', 'Končni rezultat'], winner: ['wint de reis', 'wins the trip', 'je na 1. mestu'], again: ['Nog een keer', 'Play again', 'Še enkrat'], other: ['Andere editie', 'Other edition', 'Druga izdaja'],
   winners: ['winnen de reis', 'win the trip', 'so na 1. mestu'], winners2: ['winnen de reis', 'win the trip', 'sta na 1. mestu'], youWin: ['Jij wint de reis', 'You win the trip', 'Tvoja je zmaga'],
+  hostHere: ['Nieuw spel starten op deze telefoon', 'Start a new game on this phone', 'Začni novo igro na tem telefonu'],
   menu: ['Menu', 'Menu', 'Meni'], aboard: ['Wie gaan er mee', 'Who is coming along', 'Kdo gre z nami'], soon: ['Het spel begint zo', 'The game starts soon', 'Igra se kmalu začne'],
   notfound: ['Dit spel is niet gevonden. Klopt de code, en staat het spel open op het grote scherm?', 'Game not found. Is the code right, and is the game open on the big screen?', 'Igre ni mogoče najti. Je koda pravilna in igra odprta na velikem zaslonu?'],
   full: ['Dit spel is vol (12 spelers).', 'This game is full (12 players).', 'Igra je polna (12 igralcev).'],

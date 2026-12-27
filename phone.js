@@ -5,9 +5,13 @@ function phone(code0) {
   let code = (code0 || store.get('code') || '').toUpperCase(), me = store.get('me') || {}; if (!me.id) { me.id = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('me', me); }
   let peer = null, line = null, active = false, tries = 0, timer = 0, seen = 0, V = null, key = '', stopGame = null, joined = false, progress = {}, doneMs = {}, raceStart = 0, waits = [], foes = [];
   const send = (m) => { try { if (line?.open) line.send(m); } catch { /* the watchdog reconnects */ } };
-  const end = () => { active = false; clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } peer = line = null; };
+  // Inside the big screen's own page (Speel zelf mee) there is a direct line.
+  const near = () => { try { return parent !== window && parent.game?.link ? parent.game : null; } catch { return null; } };
+  const end = () => { active = false; if (line?.near) line.close(); clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } peer = line = null; };
   function connect() {
-    if (!active) return; clearTimeout(timer); try { peer?.destroy(); } catch { /* gone */ } line = null; tries++;
+    if (!active) return; clearTimeout(timer); if (line?.near) line.close();
+    if (near()) { seen = Date.now(); line = near().link((d) => { seen = Date.now(); receive(d); }); send({ t: 'hello', id: me.id, name: me.name, av: me.av }); return; }
+    try { peer?.destroy(); } catch { /* gone */ } line = null; tries++;
     const mine = peer = new Peer(peerOptions()), again = (ms) => { if (mine !== peer || !active) return; clearTimeout(timer); timer = setTimeout(connect, ms); };
     again(9000);
     mine.on('open', () => { if (mine !== peer) return; const l = mine.connect(PREFIX + code, { reliable: true, serialization: 'json' });
@@ -26,7 +30,7 @@ function phone(code0) {
       ${code0 ? '' : `<label>${t('code')}<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(code)}"></label>`}
       <label>${t('name')}<input id="name" maxlength="12" autocomplete="given-name" value="${esc(draft.name ?? me.name ?? '')}"></label>
       <fieldset><legend>${t('pick')}</legend><div class="buddies">${Object.keys(BUDDIES).map((k) => `<button type="button" data-av="${k}" aria-label="${k}" aria-pressed="${k === me.av}" style="--c:${COLOURS[k]}">${BUDDIES[k]}</button>`).join('')}</div></fieldset>
-      <button class="big">${t('join')}</button></form></main>`;
+      <button class="big">${t('join')}</button></form>${(!code0 || error) && !near() ? `<a class="big alt host-here" href="?screen">${t('hostHere')}</a>` : ''}</main>`;
     $$('[data-av]').forEach((b) => b.onclick = () => { me.av = b.dataset.av; $$('[data-av]').forEach((x) => x.setAttribute('aria-pressed', x === b)); });
     $('form').onsubmit = (e) => { e.preventDefault(); me.name = $('#name').value.trim(); if ($('#code')) code = $('#code').value.trim().toUpperCase(); if (!me.name) return $('#name').focus(); if (code.length !== 4) return $('#code')?.focus();
       store.set('me', me); store.set('code', code); active = true; tries = 0; app.innerHTML = `<main class="wait"><div class="spin"></div><h2>${t('joining')}</h2></main>`; awake(); connect(); };

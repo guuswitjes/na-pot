@@ -140,7 +140,7 @@ fieldset{border:0;padding:0;min-width:0}
 .buddies{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:8px}
 .buddies button{aspect-ratio:1;font-size:1.6rem;border-radius:50%;background:color-mix(in srgb,var(--c) 30%,#fff);padding:0;line-height:1}
 .buddies [aria-pressed=true]{background:var(--c);outline:4px solid var(--ink);outline-offset:1px}
-.phone .big{font-size:1.5rem}
+.phone .big{font-size:1.5rem}.phone .host-here{font-size:1.15rem;color:var(--ink);text-align:center;text-decoration:none;margin-top:8px}
 .phone header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--ink);color:#fff}
 .phone header .badge{font-size:1.4rem}.who{flex:1;min-width:0;line-height:1.15}.who b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who span{font-size:.9rem}
 .phone header .langs{color:var(--ink)}.phone .langs button{padding:.3em .7em;min-width:44px}.who span{white-space:nowrap}

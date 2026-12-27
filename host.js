@@ -111,5 +111,7 @@ function host() {
   // After a reload, pick the round up again: a running race restarts, anything else gets its full time back.
   if (!['lobby', 'final'].includes(S.phase)) { if (S.paused) { /* stays paused */ } else if (S.phase === 'race') go('intro'); else S.ends = now() + TIME[S.phase] / fast; }
   try { navigator.wakeLock?.request('screen').catch(() => {}); } catch { /* not supported */ }
-  render(true); open(); window.game = { get S() { return S; }, next };
+  render(true); open(); // The player page on this same device talks to us directly, without the internet in between.
+  const link = (got) => { const copy = (d) => JSON.parse(JSON.stringify(d)), l = { open: true, send: (d) => { const c = copy(d); setTimeout(() => l.open && got(c)); } }; return { get open() { return l.open; }, near: true, send: (d) => { const c = copy(d); setTimeout(() => { try { if (l.open) receive(l, c); } catch (e) { console.error(e); } }); }, close: () => { l.open = false; } }; };
+  window.game = { get S() { return S; }, next, link };
 }
